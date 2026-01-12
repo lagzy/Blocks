@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blocks</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background: #ffffff;
+            cursor: none;
+        }
+
+        #custom-cursor {
+            position: fixed;
+            width: 24px;
+            height: 24px;
+            pointer-events: none;
+            z-index: 10000;
+            transition: transform 0.1s ease;
+        }
+
+        #custom-cursor.grabbing {
+            transform: scale(0.8);
+        }
+
+        #custom-cursor.hovering {
+            transform: scale(1.3);
+        }
+
+        #physics-world {
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+
+        .block {
+            position: absolute;
+            background: #ffffff;
+            border: 3px solid #000000;
+            border-radius: 8px;
+            user-select: none;
+            touch-action: none;
+            overflow: hidden;
+            box-shadow: 0 4px 0 #000000;
+            transition: box-shadow 0.1s ease;
+        }
+
+        .block:hover {
+            box-shadow: 0 6px 0 #000000;
+        }
+
+        .block.dragging {
+            box-shadow: 0 12px 0 rgba(0,0,0,0.3);
+            z-index: 1000;
+        }
+
+        .block-header {
+            background: #000000;
+            color: #ffffff;
+            padding: 8px 12px;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .block-content {
+            padding: 16px;
+            height: calc(100% - 35px);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Bio Block */
+        #bio-block .block-content {
+            justify-content: flex-start;
+            align-items: flex-start;
+        }
+
+        #bio-text {
+            font-size: 14px;
+            line-height: 1.6;
+            font-weight: 600;
+        }
+
+        #bio-cursor {
+            display: inline-block;
+            width: 2px;
+            height: 18px;
+            background: #000;
+            margin-left: 2px;
+            animation: blink 0.8s infinite;
+        }
+
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0; }
+        }
+
+        /* Eyes Block */
+        .eyes-container {
+            display: flex;
+            gap: 20px;
+        }
+
+        .eye {
+            width: 60px;
+            height: 60px;
+            background: #fff;
+            border: 3px solid #000;
+            border-radius: 50%;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .pupil {
+            width: 24px;
+            height: 24px;
+            background: #000;
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            transition: transform 0.05s ease-out;
+        }
+
+        .pupil::after {
+            content: '';
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: #fff;
+            border-radius: 50%;
+            top: 4px;
+            left: 4px;
+        }
+
+        /* Synth Block */
+        .synth-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            width: 100%;
+        }
+
+        .synth-pad {
+            aspect-ratio: 1;
+            background: #000;
+            border-radius: 4px;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.1s ease;
+        }
+
+        .synth-pad:active {
+            transform: scale(0.95);
+        }
+
+        .synth-pad .ripple {
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.6);
+            transform: scale(0);
+            animation: ripple-effect 0.6s ease-out;
+            pointer-events: none;
+        }
+
+        @keyframes ripple-effect {
+            to {
+                transform: scale(4);
+                opacity: 0;
+            }
+        }
+
+        /* Drawing Block */
+        #drawing-canvas {
+            width: 100%;
+            height: 100%;
+            background: #fff;
+            cursor: crosshair;
+            border: 2px solid #000; /* Added border to make the line appear thicker */
+        }
+
+        .drawing-controls {
+            position: absolute;
+            bottom: 8px;
+            right: 8px;
+            display: flex;
+            gap: 4px;
+        }
+
+        .clear-btn {
+            background: #000;
+            color: #fff;
+            border: none;
+            padding: 4px 8px;
+            font-size: 10px;
+            font-weight: 700;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: inherit;
+        }
+
+        /* Contact Block */
+        #contact-block .block-content {
+            text-align: center;
+        }
+
+        .contact-icon {
+            font-size: 48px;
+            margin-bottom: 8px;
+        }
+
+        .contact-hint {
+            font-size: 11px;
+            color: #666;
+            font-weight: 600;
+        }
+
+        /* Confetti */
+        .confetti-piece {
+            position: fixed;
+            pointer-events: none;
+            z-index: 9999;
+            font-size: 12px;
+            font-weight: 700;
+            background: #fff;
+            border: 2px solid #000;
+            padding: 8px 12px;
+            border-radius: 4px;
+            white-space: nowrap;
+        }
+
+        /* Clock Block */
+        .clock-display {
+            font-size: 32px;
+            font-weight: 900;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: -1px;
+        }
+
+        .clock-label {
+            font-size: 10px;
+            color: #666;
+            margin-top: 4px;
+            font-weight: 600;
+        }
+
+        /* Mobile Styles */
+        @media (max-width: 768px) {
+            html, body {
+                overflow-y: auto;
+                overflow-x: hidden;
+                cursor: auto;
+            }
+
+            #custom-cursor {
+                display: none;
+            }
+
+            #physics-world {
+                height: auto;
+                min-height: 100vh;
+                padding: 20px;
+                display: flex;
+                flex-direction: column;
+                gap: 16px;
+            }
+
+            .block {
+                position: relative !important;
+                transform: none !important;
+                width: 100% !important;
+                height: auto !important;
+                min-height: 200px;
+            }
+
+            .block-content {
+                min-height: 150px;
+            }
+        }
+
+        /* Title */
+        #title-badge {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: #000;
+            color: #fff;
+            padding: 12px 20px;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            z-index: 100;
+            border-radius: 8px;
+        }
+
+        #instructions {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            font-size: 11px;
+            color: #999;
+            font-weight: 600;
+            z-index: 100;
+        }
+
+        @media (max-width: 768px) {
+            #title-badge {
+                position: relative;
+                top: 0;
+                left: 0;
+                display: inline-block;
+                margin-bottom: 10px;
+            }
+            #instructions {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Custom Cursor -->
+    <svg id="custom-cursor" viewBox="0 0 24 24" fill="none">
+        <circle cx="12" cy="12" r="10" stroke="#000" stroke-width="2" fill="#fff"/>
+        <circle cx="12" cy="12" r="3" fill="#000"/>
+    </svg>
+
+    <div id="title-badge">Blocks by Vladyslav Khomenko</div>
+    <div id="instructions">Drag blocks!!</div>
+
+    <div id="physics-world">
+       
+    </div>
+
+    <script>
+        
+        // PHYSICS
+      
+        
+        const Physics = {
+            gravity: 0.5,
+            friction: 0.98,
+            bounce: 0.6,
+            bodies: [],
+            
+            createBody(element, x, y, width, height) {
+                const body = {
+                    element,
+                    x, y,
+                    width, height,
+                    vx: 0,
+                    vy: 0,
+                    mass: width * height / 10000,
+                    isDragging: false,
+                    isStatic: false,
+                    lastDropY: y,
+                    wasDropped: false
+                };
+                this.bodies.push(body);
+                return body;
+            },
+            
+            update() {
+                const worldWidth = window.innerWidth;
+                const worldHeight = window.innerHeight;
+                
+                for (const body of this.bodies) {
+                    if (body.isDragging || body.isStatic) continue;
+                    
+                    
+                    body.vy += this.gravity;
+                    
+                   
+                    body.vx *= this.friction;
+                    body.vy *= this.friction;
+                    
+                    
+                    body.x += body.vx;
+                    body.y += body.vy;
+                    
+                    
+                    if (body.x < 0) {
+                        body.x = 0;
+                        body.vx *= -this.bounce;
+                    }
+                    if (body.x + body.width > worldWidth) {
+                        body.x = worldWidth - body.width;
+                        body.vx *= -this.bounce;
+                    }
+                    if (body.y < 0) {
+                        body.y = 0;
+                        body.vy *= -this.bounce;
+                    }
+                    if (body.y + body.height > worldHeight) {
+                        
+                        const dropHeight = body.y - body.lastDropY;
+                        if (body.wasDropped && dropHeight > 40) {
+                            body.element.dispatchEvent(new CustomEvent('dropped-from-height', { 
+                                detail: { height: dropHeight } 
+                            }));
+                        }
+                        body.wasDropped = false;
+                        
+                        body.y = worldHeight - body.height;
+                        body.vy *= -this.bounce;
+                        
+                        // Stop tiny bounces
+                        if (Math.abs(body.vy) < 2) {
+                            body.vy = 0;
+                        }
+                    }
+                }
+                
+                // Body-to-body collisions
+                for (let i = 0; i < this.bodies.length; i++) {
+                    for (let j = i + 1; j < this.bodies.length; j++) {
+                        this.resolveCollision(this.bodies[i], this.bodies[j]);
+                    }
+                }
+                
+                // Update DOM
+                for (const body of this.bodies) {
+                    body.element.style.transform = `translate(${body.x}px, ${body.y}px)`;
+                }
+            },
+            
+            resolveCollision(a, b) {
+                if (a.isDragging || b.isDragging) return;
+                
+                // AABB collision detection
+                const overlapX = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+                const overlapY = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+                
+                if (overlapX > 0 && overlapY > 0) {
+                    // Collision detected
+                    const totalMass = a.mass + b.mass;
+                    
+                    if (overlapX < overlapY) {
+                        // Horizontal collision
+                        const sign = (a.x < b.x) ? -1 : 1;
+                        a.x += sign * overlapX / 2;
+                        b.x -= sign * overlapX / 2;
+                        
+                        const aVx = (a.vx * (a.mass - b.mass) + 2 * b.mass * b.vx) / totalMass;
+                        const bVx = (b.vx * (b.mass - a.mass) + 2 * a.mass * a.vx) / totalMass;
+                        a.vx = aVx * this.bounce;
+                        b.vx = bVx * this.bounce;
+                    } else {
+                        // Vertical collision
+                        const sign = (a.y < b.y) ? -1 : 1;
+                        a.y += sign * overlapY / 2;
+                        b.y -= sign * overlapY / 2;
+                        
+                        const aVy = (a.vy * (a.mass - b.mass) + 2 * b.mass * b.vy) / totalMass;
+                        const bVy = (b.vy * (b.mass - a.mass) + 2 * a.mass * a.vy) / totalMass;
+                        a.vy = aVy * this.bounce;
+                        b.vy = bVy * this.bounce;
+                    }
+                }
+            }
+        };
+
+      
+        // DRAG 
+       
+        
+        const DragSystem = {
+            activeBody: null,
+            offsetX: 0,
+            offsetY: 0,
+            lastX: 0,
+            lastY: 0,
+            velocityHistory: [],
+            
+            start(body, clientX, clientY) {
+                this.activeBody = body;
+                this.offsetX = clientX - body.x;
+                this.offsetY = clientY - body.y;
+                this.lastX = clientX;
+                this.lastY = clientY;
+                this.velocityHistory = [];
+                body.isDragging = true;
+                body.vx = 0;
+                body.vy = 0;
+                body.element.classList.add('dragging');
+                body.lastDropY = body.y;
+            },
+            
+            move(clientX, clientY) {
+                if (!this.activeBody) return;
+                
+                const body = this.activeBody;
+                body.x = clientX - this.offsetX;
+                body.y = clientY - this.offsetY;
+                
+                // Track velocity
+                this.velocityHistory.push({
+                    vx: clientX - this.lastX,
+                    vy: clientY - this.lastY
+                });
+                
+                if (this.velocityHistory.length > 5) {
+                    this.velocityHistory.shift();
+                }
+                
+                this.lastX = clientX;
+                this.lastY = clientY;
+            },
+            
+            end() {
+                if (!this.activeBody) return;
+                
+                const body = this.activeBody;
+                body.isDragging = false;
+                body.wasDropped = true;
+                body.element.classList.remove('dragging');
+                
+                // Calculate throw velocity
+                if (this.velocityHistory.length > 0) {
+                    let totalVx = 0, totalVy = 0;
+                    for (const v of this.velocityHistory) {
+                        totalVx += v.vx;
+                        totalVy += v.vy;
+                    }
+                    body.vx = (totalVx / this.velocityHistory.length) * 1.5;
+                    body.vy = (totalVy / this.velocityHistory.length) * 1.5;
+                }
+                
+                this.activeBody = null;
+            }
+        };
+
+       
+        // AUDIO 
+        
+        
+        const AudioSystem = {
+            context: null,
+            
+            init() {
+                this.context = new (window.AudioContext || window.webkitAudioContext)();
+            },
+            
+            playTone(frequency, type = 'sine', duration = 0.2) {
+                if (!this.context) this.init();
+                if (this.context.state === 'suspended') {
+                    this.context.resume();
+                }
+                
+                const oscillator = this.context.createOscillator();
+                const gainNode = this.context.createGain();
+                
+                oscillator.type = type;
+                oscillator.frequency.setValueAtTime(frequency, this.context.currentTime);
+                
+                gainNode.gain.setValueAtTime(0.3, this.context.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, this.context.currentTime + duration);
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(this.context.destination);
+                
+                oscillator.start();
+                oscillator.stop(this.context.currentTime + duration);
+            },
+            
+            playDrum(freq) {
+                if (!this.context) this.init();
+                if (this.context.state === 'suspended') {
+                    this.context.resume();
+                }
+                
+                const osc = this.context.createOscillator();
+                const gain = this.context.createGain();
+                
+                osc.frequency.setValueAtTime(freq, this.context.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1, this.context.currentTime + 0.2);
+                
+                gain.gain.setValueAtTime(0.5, this.context.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.context.currentTime + 0.2);
+                
+                osc.connect(gain);
+                gain.connect(this.context.destination);
+                
+                osc.start();
+                osc.stop(this.context.currentTime + 0.2);
+            }
+        };
+
+        
+        // BLOCK DEF 
+      
+        
+        const blocks = [
+            {
+                id: 'bio-block',
+                title: '01 — ABOUT',
+                width: 320,
+                height: 200,
+                x: 100,
+                y: 100,
+                content: `
+                    <div id="bio-text"></div><span id="bio-cursor"></span>
+                `,
+                init(element) {
+                    const bioText = element.querySelector('#bio-text');
+                    const fullText = "Current Status: Student in the second year of Sekundarklasse C in Root.   Favorite Subjects: Mathematics, German, and Media & Informatics (M&I).";
+
+                    let index = 0;
+                    let typing = false;
+                    
+                    element.addEventListener('click', (e) => {
+                        if (e.target.closest('.block-header')) return;
+                        if (typing) return;
+                        
+                        typing = true;
+                        bioText.textContent = '';
+                        index = 0;
+                        
+                        const typeInterval = setInterval(() => {
+                            if (index < fullText.length) {
+                                bioText.textContent += fullText[index];
+                                index++;
+                            } else {
+                                clearInterval(typeInterval);
+                                typing = false;
+                            }
+                        }, 30);
+                    });
+                }
+            },
+            {
+                id: 'eyes-block',
+                title: '02 — WATCHING',
+                width: 200,
+                height: 180,
+                x: 450,
+                y: 80,
+                content: `
+                    <div class="eyes-container">
+                        <div class="eye"><div class="pupil" id="pupil-left"></div></div>
+                        <div class="eye"><div class="pupil" id="pupil-right"></div></div>
+                    </div>
+                `,
+                init(element) {
+                    const pupils = element.querySelectorAll('.pupil');
+                    
+                    document.addEventListener('mousemove', (e) => {
+                        pupils.forEach(pupil => {
+                            const eye = pupil.parentElement;
+                            const rect = eye.getBoundingClientRect();
+                            const eyeCenterX = rect.left + rect.width / 2;
+                            const eyeCenterY = rect.top + rect.height / 2;
+                            
+                            const angle = Math.atan2(e.clientY - eyeCenterY, e.clientX - eyeCenterX);
+                            const distance = Math.min(15, Math.hypot(e.clientX - eyeCenterX, e.clientY - eyeCenterY) / 10);
+                            
+                            const x = Math.cos(angle) * distance;
+                            const y = Math.sin(angle) * distance;
+                            
+                            pupil.style.transform = `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`;
+                        });
+                    });
+                }
+            },
+            {
+                id: 'synth-block',
+                title: '03 — SYNTH',
+                width: 200,
+                height: 220,
+                x: 680,
+                y: 120,
+                content: `
+                    <div class="synth-grid">
+                        ${[261, 294, 330, 349, 392, 440, 494, 523, 587].map((freq, i) => 
+                            `<div class="synth-pad" data-freq="${freq}" data-index="${i}"></div>`
+                        ).join('')}
+                    </div>
+                `,
+                init(element) {
+                    const pads = element.querySelectorAll('.synth-pad');
+                    const colors = ['#FF6B6B', '#4ECDC4', '#FFE66D', '#95E1D3', '#F38181', '#AA96DA', '#FCBAD3', '#A8D8EA', '#FF9F1C'];
+                    
+                    pads.forEach((pad, i) => {
+                        pad.addEventListener('mousedown', (e) => {
+                            e.stopPropagation();
+                            const freq = parseInt(pad.dataset.freq);
+                            AudioSystem.playTone(freq, 'triangle', 0.3);
+                            
+                            // Create ripple
+                            const ripple = document.createElement('div');
+                            ripple.className = 'ripple';
+                            ripple.style.background = colors[i];
+                            const rect = pad.getBoundingClientRect();
+                            ripple.style.width = ripple.style.height = Math.max(rect.width, rect.height) + 'px';
+                            ripple.style.left = '50%';
+                            ripple.style.top = '50%';
+                            ripple.style.marginLeft = -rect.width/2 + 'px';
+                            ripple.style.marginTop = -rect.height/2 + 'px';
+                            pad.appendChild(ripple);
+                            
+                            setTimeout(() => ripple.remove(), 600);
+                        });
+                        
+                        pad.addEventListener('touchstart', (e) => {
+                            e.preventDefault();
+                            pad.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+                        });
+                    });
+                }
+            },
+            {
+                id: 'drawing-block',
+                title: '04 — SKETCH',
+                width: 240,
+                height: 240,
+                x: 200,
+                y: 350,
+                content: `
+                    <canvas id="drawing-canvas"></canvas>
+                    <div class="drawing-controls">
+                        <button class="clear-btn" id="clear-canvas">CLEAR</button>
+                    </div>
+                `,
+                init(element) {
+                    const canvas = element.querySelector('#drawing-canvas');
+                    const ctx = canvas.getContext('2d');
+                    const clearBtn = element.querySelector('#clear-canvas');
+                    let drawing = false;
+                    let lastX = 0, lastY = 0;
+                    
+                    const resizeCanvas = () => {
+                        const rect = canvas.parentElement.getBoundingClientRect();
+                        canvas.width = rect.width;
+                        canvas.height = rect.height - 30;
+                    };
+                    
+                    resizeCanvas();
+                    
+                    const draw = (e) => {
+                        if (!drawing) return;
+                        e.stopPropagation();
+                        
+                        const rect = canvas.getBoundingClientRect();
+                        const x = (e.clientX || e.touches[0].clientX) - rect.left;
+                        const y = (e.clientY || e.touches[0].clientY) - rect.top;
+                        
+                        ctx.beginPath();
+                        ctx.moveTo(lastX, lastY);
+                        ctx.lineTo(x, y);
+                        ctx.lineWidth = 5; // Increased line width to make the pencil 5 times thicker
+                        ctx.stroke();
+                        lastX = x;
+                        lastY = y;
+                    };
+                    
+                    canvas.addEventListener('mousedown', (e) => {
+                        const rect = canvas.getBoundingClientRect();
+                        drawing = true;
+                        lastX = e.clientX - rect.left;
+                        lastY = e.clientY - rect.top;
+                        document.getElementById('custom-cursor').style.display = 'none'; // Hide cursor
+                    });
+                    
+                    canvas.addEventListener('mousemove', draw);
+                    canvas.addEventListener('mouseup', () => {
+                        drawing = false;
+                        document.getElementById('custom-cursor').style.display = 'block'; // Show cursor
+                    });
+                    canvas.addEventListener('mouseleave', () => {
+                        drawing = false;
+                        document.getElementById('custom-cursor').style.display = 'block'; // Show cursor
+                    });
+                    
+                    // Touch support
+                    canvas.addEventListener('touchstart', (e) => {
+                        const rect = canvas.getBoundingClientRect();
+                        drawing = true;
+                        lastX = e.touches[0].clientX - rect.left;
+                        lastY = e.touches[0].clientY - rect.top;
+                        document.getElementById('custom-cursor').style.display = 'none'; // Hide cursor
+                    });
+                    
+                    canvas.addEventListener('touchmove', (e) => {
+                        draw(e);
+                    });
+                    
+                    canvas.addEventListener('touchend', () => {
+                        drawing = false;
+                        document.getElementById('custom-cursor').style.display = 'block'; // Show cursor
+                    });
+                    
+                    clearBtn.addEventListener('click', (e) => {
+                        ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    });
+                }
+            },
+            {
+                id: 'contact-block',
+                title: '05 — CONTACT',
+                width: 180,
+                height: 180,
+                x: 500,
+                y: 380,
+                content: `
+                    <div class="contact-icon">📬</div>
+                    <div class="contact-hint">fust24q@gmail.com</div>
+                `,
+                init(element) {
+                    element.addEventListener('dropped-from-height', (e) => {
+                        if (e.detail.height > 100) {
+                            createConfetti();
+                        }
+                    });
+                    
+                    const createConfetti = () => {
+                        const contacts = [
+                            
+                        ];
+                        
+                        const rect = element.getBoundingClientRect();
+                        const centerX = rect.left + rect.width / 2;
+                        const centerY = rect.top + rect.height / 2;
+                        
+                        contacts.forEach((text, i) => {
+                            const piece = document.createElement('div');
+                            piece.className = 'confetti-piece';
+                            piece.textContent = text;
+                            piece.style.left = centerX + 'px';
+                            piece.style.top = centerY + 'px';
+                            document.body.appendChild(piece);
+                            
+                            const angle = (i / contacts.length) * Math.PI * 2;
+                            const velocity = 8 + Math.random() * 4;
+                            let vx = Math.cos(angle) * velocity;
+                            let vy = Math.sin(angle) * velocity - 10;
+                            let x = centerX;
+                            let y = centerY;
+                            let rotation = 0;
+                            
+                            const animate = () => {
+                                vy += 0.3;
+                                x += vx;
+                                y += vy;
+                                rotation += vx * 2;
+                                
+                                piece.style.left = x + 'px';
+                                piece.style.top = y + 'px';
+                                piece.style.transform = `translate(-50%, -50%) rotate(${rotation}deg)`;
+                                
+                                if (y < window.innerHeight + 100) {
+                                    requestAnimationFrame(animate);
+                                } else {
+                                    piece.remove();
+                                }
+                            };
+                            
+                            requestAnimationFrame(animate);
+                        });
+                        
+                        AudioSystem.playTone(880, 'sine', 0.1);
+                        setTimeout(() => AudioSystem.playTone(1100, 'sine', 0.1), 50);
+                        setTimeout(() => AudioSystem.playTone(1320, 'sine', 0.1), 100);
+                    };
+                }
+            },
+            {
+                id: 'clock-block',
+                title: '06 — TIME',
+                width: 160,
+                height: 140,
+                x: 750,
+                y: 400,
+                content: `
+                    <div class="clock-display" id="clock-time">00:00:00</div>
+                    <div class="clock-label">LOCAL TIME</div>
+                `,
+                init(element) {
+                    const clockDisplay = element.querySelector('#clock-time');
+                    
+                    const updateClock = () => {
+                        const now = new Date();
+                        const hours = String(now.getHours()).padStart(2, '0');
+                        const minutes = String(now.getMinutes()).padStart(2, '0');
+                        const seconds = String(now.getSeconds()).padStart(2, '0');
+                        clockDisplay.textContent = `${hours}:${minutes}:${seconds}`;
+                    };
+                    
+                    updateClock();
+                    setInterval(updateClock, 1000);
+                }
+            }
+        ];
+
+        // ========================================
+        // INITIALIZATION
+        // ========================================
+        
+        const world = document.getElementById('physics-world');
+        const cursor = document.getElementById('custom-cursor');
+        let isMobile = window.innerWidth <= 768;
+
+        // Create blocks
+        blocks.forEach(blockDef => {
+            const block = document.createElement('div');
+            block.className = 'block';
+            block.id = blockDef.id;
+            block.style.width = blockDef.width + 'px';
+            block.style.height = blockDef.height + 'px';
+            
+            block.innerHTML = `
+                <div class="block-header">${blockDef.title}</div>
+                <div class="block-content">${blockDef.content}</div>
+            `;
+            
+            world.appendChild(block);
+            
+            if (!isMobile) {
+                const body = Physics.createBody(block, blockDef.x, blockDef.y, blockDef.width, blockDef.height);
+                
+                // Drag events
+                block.addEventListener('mousedown', (e) => {
+                    if (e.target.closest('.synth-pad') || e.target.closest('#drawing-canvas') || e.target.closest('.clear-btn')) return;
+                    DragSystem.start(body, e.clientX, e.clientY);
+                });
+            }
+            
+            // Initialize block-specific functionality
+            blockDef.init(block);
+        });
+
+        // Global mouse events
+        document.addEventListener('mousemove', (e) => {
+            cursor.style.left = e.clientX - 12 + 'px';
+            cursor.style.top = e.clientY - 12 + 'px';
+            
+            DragSystem.move(e.clientX, e.clientY);
+        });
+
+        document.addEventListener('mouseup', () => {
+            DragSystem.end();
+            cursor.classList.remove('grabbing');
+        });
+
+        document.addEventListener('mousedown', () => {
+            cursor.classList.add('grabbing');
+        });
+
+        // Hover state for blocks
+        document.querySelectorAll('.block').forEach(block => {
+            block.addEventListener('mouseenter', () => {
+                cursor.classList.add('hovering');
+            });
+            block.addEventListener('mouseleave', () => {
+                cursor.classList.remove('hovering');
+            });
+        });
+
+        // Touch support for mobile physics (if we want partial physics on tablet)
+        document.addEventListener('touchstart', (e) => {
+            if (isMobile) return;
+            const touch = e.touches[0];
+            const block = touch.target.closest('.block');
+            if (block && !touch.target.closest('.synth-pad') && !touch.target.closest('#drawing-canvas')) {
+                const body = Physics.bodies.find(b => b.element === block);
+                if (body) {
+                    e.preventDefault();
+                    DragSystem.start(body, touch.clientX, touch.clientY);
+                }
+            }
+        }, { passive: false });
+
+        document.addEventListener('touchmove', (e) => {
+            if (DragSystem.activeBody) {
+                e.preventDefault();
+                const touch = e.touches[0];
+                DragSystem.move(touch.clientX, touch.clientY);
+            }
+        }, { passive: false });
+
+        document.addEventListener('touchend', () => {
+            DragSystem.end();
+        });
+
+        // ========================================
+        // GAME LOOP
+        // ========================================
+        
+        function gameLoop() {
+            if (!isMobile) {
+                Physics.update();
+            }
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            isMobile = window.innerWidth <= 768;
+        });
+
+        // Start the loop
+        gameLoop();
+
+        // Initialize audio on first interaction
+        document.addEventListener('click', () => {
+            AudioSystem.init();
+        }, { once: true });
+
+        // Add slight initial randomization to positions
+        if (!isMobile) {
+            Physics.bodies.forEach(body => {
+                body.x += (Math.random() - 0.5) * 50;
+                body.y += (Math.random() - 0.5) * 30;
+                body.vx = (Math.random() - 0.5) * 3;
+                body.vy = (Math.random() - 0.5) * 2;
+            });
+        }
+    </script>
+</body>
+</html>
